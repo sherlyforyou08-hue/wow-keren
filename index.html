@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neon Sparkle Defender - Laurentia Project</title>
+    <style>
+        /* GAYA VISUAL (CSS) */
+        body {
+            margin: 0;
+            background-color: #0f0f1a;
+            color: white;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden; /* Mencegah scroll */
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+        }
+
+        canvas {
+            background: radial-gradient(circle at bottom, #1a1a2e 0%, #000000 100%);
+            box-shadow: 0 0 50px rgba(0, 255, 255, 0.2);
+            border: 2px solid #4ecca3;
+            border-radius: 8px;
+        }
+
+        /* Tampilan UI (Skor & Level) */
+        #ui-layer {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            font-size: 20px;
+            font-weight: bold;
+            text-shadow: 0 0 10px #4ecca3;
+            pointer-events: none;
+        }
+
+        /* Tombol & Menu */
+        .menu-container {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            background: rgba(0, 0, 0, 0.85);
+            padding: 40px;
+            border-radius: 15px;
+            border: 2px solid #ff007f;
+            box-shadow: 0 0 30px rgba(255, 0, 127, 0.5);
+            display: none; /* Disembunyikan saat main */
+        }
+
+        h1 {
+            color: #ff007f;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+        }
+
+        p { color: #ccc; margin-bottom: 20px; }
+
+        button {
+            background: linear-gradient(45deg, #ff007f, #ff5e00);
+            border: none;
+            padding: 15px 30px;
+            color: white;
+            font-size: 18px;
+            font-weight: bold;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            margin: 10px;
+        }
+
+        button:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 20px rgba(255, 94, 0, 0.8);
+        }
+
+        button.secondary {
+            background: #4ecca3;
+            color: #000;
+        }
+
+        /* Modal Cara Bermain */
+        #tutorial-modal {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: #1f1f33;
+            padding: 30px;
+            border-radius: 10px;
+            border: 1px solid #4ecca3;
+            max-width: 400px;
+            display: none;
+            z-index: 10;
+            text-align: left;
+        }
+
+        /* FOOTER IDENTITAS (Permintaan User) */
+        .footer-credit {
+            position: fixed;
+            bottom: 10px;
+            right: 15px;
+            font-size: 14px;
+            color: rgba(255, 255, 255, 0.7);
+            font-weight: 600;
+            text-shadow: 1px 1px 2px black;
+            z-index: 100;
+            background: rgba(0,0,0,0.5);
+            padding: 5px 10px;
+            border-radius: 5px;
+            border-left: 3px solid #ff007f;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="ui-layer">
+        Score: <span id="scoreEl">0</span> | Level: <span id="levelEl">1</span>
+    </div>
+    
+    <canvas id="gameCanvas"></canvas>
+
+    <div id="startMenu" class="menu-container" style="display: block;">
+        <h1>Neon Sparkle Defender</h1>
+        <p>Siapkah kamu menghadapi tantangan antariksa?</p>
+        <button onclick="startGame()">MULAI GAME</button>
+        <br>
+        <button class="secondary" onclick="toggleTutorial()">CARA BERMAIN</button>
+    </div>
+
+    <div id="gameOverMenu" class="menu-container">
+        <h1>Game Over</h1>
+        <p>Skor Akhir: <span id="finalScore">0</span></p>
+        <button onclick="startGame()">COBA LAGI</button>
+    </div>
+
+    <div id="tutorial-modal">
+        <h2 style="color:#4ecca3; margin-top:0;">Instruksi Misi</h2>
+        <ul style="line-height: 1.6;">
+            <li>🚀 <strong>Gerakan:</strong> Gunakan Panah Kiri/Kanan atau A/D.</li>
+            <li>💥 <strong>Tembak:</strong> Tekan SPASI.</li>
+            <li>👾 <strong>Musuh:</strong> Hancurkan kotak merah untuk poin.</li>
+            <li>☠ <strong>BOSS:</strong> Pada skor 1000, Raja Raksasa akan muncul. Hati-hati, dia sangat kuat!</li>
+        </ul>
+        <button class="secondary" onclick="toggleTutorial()" style="width:100%; margin:0;">Tutup</button>
+    </div>
+
+    <div class="footer-credit">
+        Dibuat oleh: Laurentia Felicia Aurelia Mayorga XI-B/16
+    </div>
+
+    <script>
+        // LOGIKA PERMAINAN (JAVASCRIPT)
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Set ukuran canvas
+        canvas.width = 800;
+        canvas.height = 600;
+
+        // Variabel Game
+        let score = 0;
+        let gameRunning = false;
+        let animationId;
+        let frames = 0;
+        let bossActive = false;
+
+        // Input Keyboard
+        const keys = {
+            right: false,
+            left: false,
+            space: false
+        };
+
+        // Event Listener untuk Keyboard
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight' || e.key === 'd') keys.right = true;
+            if (e.key === 'ArrowLeft' || e.key === 'a') keys.left = true;
+            if (e.key === ' ') keys.space = true;
+        });
+        document.addEventListener('keyup', (e) => {
+            if (e.key === 'ArrowRight' || e.key === 'd') keys.right = false;
+            if (e.key === 'ArrowLeft' || e.key === 'a') keys.left = false;
+            if (e.key === ' ') keys.space = false;
+        });
+
+        // --- KELAS ENTITAS ---
+
+        // 1. Pemain (Player)
+        class Player {
+            constructor() {
+                this.width = 40;
+                this.height = 40;
+                this.x = canvas.width / 2 - this.width / 2;
+                this.y = canvas.height - 60;
+                this.speed = 7;
+                this.color = '#4ecca3';
+                this.bullets = [];
+                this.shootTimer = 0;
+            }
+
+            draw() {
+                ctx.fillStyle = this.color;
+                // Menggambar bentuk pesawat segitiga sederhana
+                ctx.beginPath();
+                ctx.moveTo(this.x + this.width/2, this.y);
+                ctx.lineTo(this.x + this.width, this.y + this.height);
+                ctx.lineTo(this.x, this.y + this.height);
+                ctx.closePath();
+                ctx.fill();
+                
+                // Efek glow
+                ctx.shadowBlur = 15;
+                ctx.shadowColor = this.color;
+            }
+
+            update() {
+                // Gerakan
+                if (keys.right && this.x + this.width < canvas.width) this.x += this.speed;
+                if (keys.left && this.x > 0) this.x -= this.speed;
+
+                // Menembak
+                if (keys.space && this.shootTimer <= 0) {
+                    this.bullets.push(new Bullet(this.x + this.width / 2, this.y));
+                    this.shootTimer = 10; // Delay tembakan
+                }
+                if (this.shootTimer > 0) this.shootTimer--;
+
+                this.draw();
+            }
+        }
+
+        // 2. Peluru (Bullet)
+        class Bullet {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.radius = 4;
+                this.speed = 10;
+            }
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = '#ffff00';
+                ctx.fill();
+                ctx.closePath();
+            }
+            update() {
+                this.y -= this.speed;
+                this.draw();
+            }
+        }
+
+        // 3. Musuh (Enemy)
+        class Enemy {
+            constructor(isBoss = false) {
+                this.isBoss = isBoss;
+                if (this.isBoss) {
+                    this.width = 150;
+                    this.height = 150;
+                    this.hp = 50; // Darah Boss tebal
+                    this.speed = 2;
+                    this.color = '#ff0000';
+                    this.x = canvas.width / 2 - 75;
+                    this.y = -200;
+                } else {
+                    this.width = 30;
+                    this.height = 30;
+                    this.hp = 1;
+                    this.speed = 3 + Math.random() * 2;
+                    this.color = '#ff007f';
+                    this.x = Math.random() * (canvas.width - this.width);
+                    this.y = -50;
+                }
+            }
+            draw() {
+                ctx.fillStyle = this.color;
+                ctx.fillRect(this.x, this.y, this.width, this.height);
+                
+                // Bar Darah untuk Boss
+                if (this.isBoss) {
+                    ctx.fillStyle = 'white';
+                    ctx.font = "20px Arial";
+                    ctx.fillText("BOSS HP: " + this.hp, this.x + 20, this.y - 10);
+                    ctx.strokeStyle = 'white';
+                    ctx.strokeRect(this.x, this.y, this.width, this.height);
+                }
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = this.color;
+            }
+            update() {
+                this.y += this.speed;
+                
+                // Boss bergerak kiri kanan juga
+                if (this.isBoss) {
+                    this.x += Math.sin(frames * 0.05) * 5;
+                    // Agar boss tidak turun terus
+                    if(this.y > 50) this.y = 50; 
+                }
+
+                this.draw();
+            }
+        }
+
+        // 4. Partikel (Efek Ledakan Gembira)
+        class Particle {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.velocity = {
+                    x: (Math.random() - 0.5) * 5,
+                    y: (Math.random() - 0.5) * 5
+                }
+                this.radius = Math.random() * 3;
+                this.color = hsl(${Math.random() * 360}, 50%, 50%); // Warna warni
+                this.alpha = 1;
+            }
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = this.alpha;
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+            update() {
+                this.x += this.velocity.x;
+                this.y += this.velocity.y;
+                this.alpha -= 0.02;
+                this.draw();
+            }
+        }
+
+        // --- PENGATURAN GAME ---
+
+        let player;
+        let enemies = [];
+        let particles = [];
+
+        function init() {
+            player = new Player();
+            enemies = [];
+            particles = [];
+            score = 0;
+            frames = 0;
+            bossActive = false;
+            document.getElementById('scoreEl').innerText = score;
+            document.getElementById('levelEl').innerText = 1;
+        }
+
+        function spawnEnemies() {
+            if (bossActive) return; // Jangan spawn musuh kecil jika Boss ada
+
+            if (frames % 60 === 0) {
+                enemies.push(new Enemy(false));
+            }
+
+            // Cek Trigger Boss (Tantangan Terkuat)
+            if (score >= 1000 && !bossActive) {
+                bossActive = true;
+                document.getElementById('levelEl').innerText = "BOSS LEVEL";
+                enemies = []; // Hapus musuh sisa
+                enemies.push(new Enemy(true)); // Spawn Boss
+            }
+        }
+
+        function animate() {
+            if (!gameRunning) return;
+            animationId = requestAnimationFrame(animate);
+            ctx.fillStyle = 'rgba(15, 15, 26, 0.3)'; // Efek trail
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            player.update();
+
+            // Update Partikel
+            particles.forEach((particle, index) => {
+                if (particle.alpha <= 0) particles.splice(index, 1);
+                else particle.update();
+            });
+
+            // Update Peluru
+            player.bullets.forEach((bullet, bIndex) => {
+                bullet.update();
+                // Hapus peluru keluar layar
+                if (bullet.y + bullet.radius < 0) {
+                    player.bullets.splice(bIndex, 1);
+                }
+            });
+
+            spawnEnemies();
+
+            // Update Musuh
+            enemies.forEach((enemy, eIndex) => {
+                enemy.update();
+
+                // Cek Tabrakan Peluru dengan Musuh
+                player.bullets.forEach((bullet, bIndex) => {
+                    // Deteksi tabrakan sederhana
+                    if (bullet.x > enemy.x && 
+                        bullet.x < enemy.x + enemy.width && 
+                        bullet.y > enemy.y && 
+                        bullet.y < enemy.y + enemy.height) {
+                        
+                        // Buat partikel ledakan
+                        for(let i=0; i<8; i++){
+                            particles.push(new Particle(bullet.x, bullet.y));
+                        }
+
+                        player.bullets.splice(bIndex, 1); // Hapus peluru
+
+                        if (enemy.isBoss) {
+                            enemy.hp -= 1;
+                            if(enemy.hp <= 0) {
+                                // Boss Kalah
+                                enemies.splice(eIndex, 1);
+                                score += 500;
+                                bossActive = false; // Reset boss
+                                // Game bisa berlanjut atau tamat menang, kita lanjut skor
+                            }
+                        } else {
+                            enemies.splice(eIndex, 1); // Hapus musuh
+                            score += 100;
+                        }
+                        document.getElementById('scoreEl').innerText = score;
+                    }
+                });
+
+                // Cek Game Over (Musuh menabrak player atau lewat batas bawah)
+                if (enemy.y + enemy.height > canvas.height) {
+                     endGame();
+                }
+                // Tabrakan Badan
+                 if (
+                    player.x < enemy.x + enemy.width &&
+                    player.x + player.width > enemy.x &&
+                    player.y < enemy.y + enemy.height &&
+                    player.height + player.y > enemy.y
+                ) {
+                    endGame();
+                }
+            });
+            
+            frames++;
+        }
+
+        // --- KONTROL UI ---
+
+        function startGame() {
+            document.getElementById('startMenu').style.display = 'none';
+            document.getElementById('gameOverMenu').style.display = 'none';
+            init();
+            gameRunning = true;
+            animate();
+        }
+
+        function endGame() {
+            gameRunning = false;
+            cancelAnimationFrame(animationId);
+            document.getElementById('finalScore').innerText = score;
+            document.getElementById('gameOverMenu').style.display = 'block';
+        }
+
+        function toggleTutorial() {
+            const modal = document.getElementById('tutorial-modal');
+            if (modal.style.display === 'none' || modal.style.display === '') {
+                modal.style.display = 'block';
+            } else {
+                modal.style.display = 'none';
+            }
+        }
+
+    </script>
+</body>
+</html>
